@@ -1,6 +1,163 @@
 ---
 title: "Reflective DLL Injection"
-wip: true
-icon: Construction
+description: "Manual PE mapping from memory: a DLL that loads itself without LoadLibrary or a disk-backed module"
 ---
 
+## Theory
+
+**Reflective DLL injection** is a DLL injection technique in which the library is responsible for loading itself. Instead of asking the target's loader to map a file from disk, the injector writes the raw DLL image into the target's memory and transfers control to a small export inside the DLL - usually named `ReflectiveLoader`. That export implements a minimal PE loader: it parses its own headers, allocates a new image, copies the sections, applies relocations, resolves imports, and calls `DllMain` with `DLL_PROCESS_ATTACH`.
+
+The result is a working DLL in the target process that **was never mapped by `LoadLibrary`**. It does not appear in the PEB module list, it produces no image-load event, and it has no on-disk file association in the target. That is the fundamental difference from [classic DLL injection](/redteam/weapon/code-and-process-injection/dll-injection).
+
+### The two stages
+
+```
+STAGE 1 - injector                         STAGE 2 - ReflectiveLoader
+─────────────────────────────              ─────────────────────────────
+OpenProcess(target)                        find own image base
+VirtualAllocEx(RWX)                        parse PE headers
+WriteProcessMemory(raw DLL)                VirtualAlloc(new image)
+CreateRemoteThread(loader offset) ───────► copy headers + sections
+                                           apply base relocations
+                                           resolve imports (IAT)
+                                           call DllMain(DLL_PROCESS_ATTACH)
+```
+
+The injector never calls `LoadLibrary`, never writes a DLL path, and never starts a thread at a loader API. The remote thread starts at the reflective loader inside the attacker's own image.
+
+### What the loader must do
+
+A minimal PE loader has to handle more than copying bytes:
+
+1. **Locate itself.** `ReflectiveLoader` uses its own current instruction pointer to find the base of the raw image in memory; the image is not at its preferred base, so every RVA has to be interpreted relative to the actual mapping.
+2. **Resolve the loader's own imports.** It needs `LoadLibraryA`, `GetProcAddress` and `VirtualAlloc` before it can load anything else. Stephen Fewer's loader resolves these by walking `kernel32.dll`'s export table and matching hashes, so it does not depend on the IAT that has not been repaired yet.
+3. **Allocate a new image.** `VirtualAlloc` a contiguous region of `SizeOfImage` bytes, usually `PAGE_EXECUTE_READWRITE`.
+4. **Copy headers and sections.** Copy the PE headers, then each section to `imageBase + VirtualAddress` using `SizeOfRawData`.
+5. **Apply base relocations.** If the new image is not at `OptionalHeader.ImageBase`, walk the `.reloc` directory and add the delta to each fixup.
+6. **Resolve the import table.** Load each dependency with `LoadLibraryA` and write the resolved addresses into the IAT using `GetProcAddress`.
+7. **Call the entry point.** Invoke `DllMain(hInstance, DLL_PROCESS_ATTACH, NULL)`, then return to the injector or terminate the thread.
+
+On x64, a correct loader also registers exception handlers with `RtlAddFunctionTable` (or `RtlInsertInvertedFunctionTable`) so that exceptions and stack unwinding work in the manually mapped image. TLS callbacks, delay-load imports and CFG registration are additional concerns that separate a toy loader from a production one.
+
+### The offset calculation
+
+The injector writes the **raw file** into the target, not a mapped image. The `ReflectiveLoader` export's RVA is therefore not directly usable as a file offset: the raw file stores section data at `PointerToRawData`, while the RVA is relative to `VirtualAddress`. The correct remote start address is:
+
+```
+section      = section containing the ReflectiveLoader export RVA
+fileOffset   = exportRVA - section.VirtualAddress + section.PointerToRawData
+remoteStart  = remoteBufferBase + fileOffset
+```
+
+Getting this wrong is the classic reflective-injection bug: the thread starts in the middle of the wrong section and crashes.
+
+### ATT&CK mapping
+
+MITRE ATT&CK describes reflective loading as **[T1620 - Reflective Code Loading](https://attack.mitre.org/techniques/T1620/)**. T1620 is written around loading code into the *current* process; when the reflective image is injected into another process, the behavior also maps to **[T1055.001 - Dynamic-link Library Injection](https://attack.mitre.org/techniques/T1055/001/)** (ATT&CK explicitly folds reflective and memory-module variants into that sub-technique) and to the parent **[T1055 - Process Injection](https://attack.mitre.org/techniques/T1055/)**. The distinction matters for detection: T1620 is about evading disk artifacts, T1055 is about crossing a process boundary.
+
+## Practice
+
+### Building a reflective DLL
+
+The DLL must contain the loader. Stephen Fewer's [ReflectiveDLLInjection](https://github.com/stephenfewer/ReflectiveDLLInjection) project provides the canonical `ReflectiveLoader` implementation and a `LoadRemoteLibraryR` helper. The DLL is built with the loader compiled into it and the `ReflectiveLoader` export preserved.
+
+The practical path is to start from that project (or a maintained fork), add your payload to `DllMain`, and build both the DLL and the loader-side injector. Metasploit's `windows/manage/reflective_dll_inject` module, PowerSploit's `Invoke-ReflectivePEInjection`, and commercial C2 reflective loaders all implement the same two-stage design.
+
+### The injector core
+
+The injector-side logic is small once the file offset is known:
+
+```cpp
+#include <windows.h>
+#include <vector>
+#include <fstream>
+#include <string>
+#include <iterator>
+
+int main(int argc, char* argv[]) {
+    DWORD pid = static_cast<DWORD>(std::stoul(argv[1]));
+    const char* dllPath = argv[2];
+    const SIZE_T loaderFileOffset = 0x1234; // computed from the PE export table
+
+    // Read the raw DLL into memory.
+    std::ifstream in(dllPath, std::ios::binary);
+    std::vector<BYTE> image((std::istreambuf_iterator<char>(in)),
+                            std::istreambuf_iterator<char>());
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION |
+        PROCESS_VM_OPERATION  | PROCESS_VM_WRITE | PROCESS_VM_READ,
+        FALSE, pid);
+
+    // One RWX allocation holds the raw file and becomes the loader's base.
+    LPVOID remoteBase = VirtualAllocEx(
+        hProcess, nullptr, image.size(),
+        MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+
+    WriteProcessMemory(hProcess, remoteBase, image.data(), image.size(), nullptr);
+
+    HANDLE hThread = CreateRemoteThread(
+        hProcess, nullptr, 0,
+        reinterpret_cast<LPTHREAD_START_ROUTINE>(
+            static_cast<BYTE*>(remoteBase) + loaderFileOffset),
+        nullptr, 0, nullptr);
+
+    WaitForSingleObject(hThread, INFINITE);
+    CloseHandle(hThread);
+    CloseHandle(hProcess);
+    return 0;
+}
+```
+
+<Callout type="warn">
+
+`loaderFileOffset` is not a constant. Parse the DLL's export directory for `ReflectiveLoader`, convert the export RVA to a file offset using the containing section's `VirtualAddress` and `PointerToRawData`, and add that to `remoteBase`. The sample uses a placeholder to keep the injector readable; a wrong offset is the most common reason the technique crashes the target.
+
+</Callout>
+
+### Alternative: convert the DLL to shellcode
+
+If you do not want to write a PE parser, [sRDI](https://github.com/monoxgas/sRDI) converts a DLL into position-independent shellcode that performs the same manual mapping when executed. The output is ordinary shellcode, so it can be delivered with [CreateRemoteThread injection](/redteam/weapon/code-and-process-injection/createremotethread-injection), [NtMapViewOfSection injection](/redteam/weapon/code-and-process-injection/ntmapviewofsection-injection), or any other shellcode runner. The trade-off is that the shellcode carries the mapper with it and is larger than the original DLL.
+
+### Related techniques
+
+[NtMapViewOfSection injection](/redteam/weapon/code-and-process-injection/ntmapviewofsection-injection) maps an image or section without invoking the loader; [module stomping](/redteam/weapon/code-and-process-injection/module-stomping-shellcode-injection) writes into a legitimate mapped module; and [process hollowing](/redteam/weapon/code-and-process-injection/process-hollowing) replaces a suspended process's image. All three are alternatives to the reflective loader, with different detection profiles.
+
+### Caveats
+
+* **Image compatibility.** Not every DLL survives manual mapping. TLS callbacks, delay-loaded imports, exception handlers, CFG metadata and packed binaries can all fail if the loader does not handle them.
+* **No PEB registration.** The module is invisible to `EnumProcessModules` and `GetModuleHandle` unless the loader explicitly registers it. Code that expects `GetModuleHandle(NULL)` to find the DLL will fail.
+* **Bitness.** The loader and the DLL must match the target's architecture. A 64-bit reflective loader cannot map a 32-bit DLL into a 64-bit process.
+* **Memory permissions.** The common implementation allocates RWX. A more careful loader allocates RW, writes, then flips to RX - which reduces one detection signal but does not remove the unbacked executable region.
+* **ACG.** Arbitrary Code Guard (`ProcessDynamicCodePolicy`) blocks the RWX allocation and the write-to-execute transition a classic reflective loader needs. CIG is loader-oriented and is not the main barrier to a manual map.
+* **The loader is an export.** If the DLL's export table is stripped or the loader is renamed, the injector needs the corresponding offset. This is an operational detail, not a security control.
+
+## Detection
+
+| Indicator | Source |
+|---|---|
+| Remote thread starts in an unbacked, private executable region | Sysmon event **8**: `StartAddress` populated, but `StartModule` / `StartFunction` empty |
+| Thread start address outside any image | Get-InjectedThread (`NtQueryInformationThread(ThreadQuerySetWin32StartAddress = 9)` plus `VirtualQueryEx`: `MEM_COMMIT` and `MemoryType != MEM_IMAGE`) or EDR thread analytics |
+| Process opened with VM write and thread creation rights | Sysmon event **10** (ProcessAccess) with `GrantedAccess` including `0x0008`, `0x0020`, `0x0002` |
+| Private executable memory containing an `MZ` header | Memory scan (Volatility `malfind`, EDR memory scanner); `NtQueryVirtualMemory` shows no mapped file name |
+| Module absent from the PEB but present in memory | Compare `EnumProcessModules` output with executable memory regions; a manually mapped image has no loader entry |
+| No image-load event for the injected DLL | Sysmon **7** is *absent* where a classic DLL injection would produce one - an absence-of-telemetry signal |
+| RWX allocation followed by thread creation | EDR userland/ETW telemetry for `VirtualAllocEx` + `WriteProcessMemory` + `CreateRemoteThread`; RWX is the strongest single indicator |
+
+<Callout type="info">
+
+Reflective injection is specifically designed to defeat the two easiest DLL-injection checks: the module list and the image-load event. That makes **memory** the detection surface. Hunt for executable regions that are not backed by a file, thread start addresses outside known modules, and `MZ` headers in private memory.
+
+</Callout>
+
+## Resources
+
+<ResourceCard href="https://github.com/stephenfewer/ReflectiveDLLInjection" title="Reflective DLL Injection - Stephen Fewer" description="github.com" />
+<ResourceCard href="https://www.ired.team/offensive-security/code-injection-process-injection/reflective-dll-injection" title="Reflective DLL Injection | Red Team Notes" description="www.ired.team" />
+<ResourceCard href="https://attack.mitre.org/techniques/T1620/" title="Reflective Code Loading, T1620 - MITRE ATT&CK" description="attack.mitre.org" />
+<ResourceCard href="https://attack.mitre.org/techniques/T1055/" title="Process Injection, T1055 - MITRE ATT&CK" description="attack.mitre.org" />
+<ResourceCard href="https://github.com/monoxgas/sRDI" title="sRDI - Shellcode Reflective DLL Injection" description="github.com" />
+
+<Card href="/redteam/weapon/code-and-process-injection/dll-injection" title="DLL Injection" />
+<Card href="/redteam/weapon/code-and-process-injection/createremotethread-injection" title="CreateRemoteThread Injection" />
+<Card href="/redteam/weapon/code-and-process-injection/module-stomping-shellcode-injection" title="Module Stomping Shellcode Injection" />

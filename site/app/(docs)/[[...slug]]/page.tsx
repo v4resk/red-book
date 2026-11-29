@@ -98,8 +98,13 @@ export async function generateMetadata(props: PageProps<'/[[...slug]]'>): Promis
     title: page.data.title,
     description: page.data.description,
     // canonical on every page, even without duplicates -- best practice, and
-    // it pins the preferred host if the site is ever reachable on two
-    alternates: { canonical: absolute(url) },
+    // it pins the preferred host if the site is ever reachable on two.
+    // The page-level metadata replaces the root layout's alternates object,
+    // so the RSS discovery link has to be repeated here.
+    alternates: {
+      canonical: absolute(url),
+      types: { 'application/rss+xml': absolute('/rss.xml') },
+    },
     openGraph: {
       type: 'article',
       siteName,

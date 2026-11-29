@@ -1,28 +1,255 @@
 ---
-title: "hypervisor-protected code integrity (HVCI) Bypass"
-wip: true
-icon: Construction
+title: "Hypervisor-Protected Code Integrity (HVCI) Bypass"
+description: "Attacking memory integrity on VBS-enabled Windows: what HVCI blocks, what it does not, and how to operate around it"
 ---
 
 ## Theory
 
-HVCI, at a high level, is a technology on Windows systems that prevents attackers from executing unsigned-code in the Windows kernel by essentially preventing readable, writable, and executable memory (RWX) in kernel mode. If an attacker cannot write to an executable code page - they cannot place their shellcode in such pages. On top of that, if attackers cannot force data pages (which are writable) to become code pages - said pages which hold the malicious shellcode can never be executed.
+**Hypervisor-protected code integrity (HVCI)**, also called **memory integrity**, is the [Virtualization-based Security (VBS)](/redteam/evasion/virtualization-based-security-vbs-bypass) feature that moves kernel-mode code integrity (KMCI) decisions into the hypervisor-protected part of Windows. All kernel code still executes in the normal kernel (VTL0); what changes is that the code-integrity decision - and the memory permissions that enforce it - are no longer under the normal kernel's control.
 
-HVCI leverages virtualization technologies provided by the CPU and the Hyper-V hypervisor to enforce its security mechanisms. Hyper-V, Microsoft’s hypervisor, creates isolated environments by using partitions - the root partition for the host operating system and child partitions for virtual machines (VMs). This isolation prevents one VM from accessing the memory or resources of another VM or the host system.
+That distinction is the whole page. HVCI does not run the kernel in a VM. It puts the *decision* about which kernel pages may execute in a more privileged environment, then uses second-level address translation (SLAT) to make that decision authoritative.
 
-To achieve its goals, HVCI utilizes Second Layer Address Translation (SLAT), known as Extended Page Tables (EPT) in Intel CPUs. SLAT provides an additional layer of memory translation that allows the hypervisor to control how physical memory is allocated and accessed by VMs. When a VM attempts to access memory, the hypervisor uses SLAT to intercept and translate the memory request from the VM's perspective to the actual physical memory on the host machine.
+### The architecture
 
-**Address Translation and Security Enforcement**
+VBS uses the Windows hypervisor to split the machine into **Virtual Trust Levels**:
 
-1. **Guest Physical Address (GPA) to System Physical Address (SPA):** SLAT translates the VM's guest physical addresses (GPAs) to the actual system physical addresses (SPAs) on the host using Extended Page Tables (EPT). This translation process ensures that the VM can only access the memory allocated to it and not any other memory on the host system.
-2. **Extended Page Table Entries (EPTEs):** EPTEs are used to manage this translation and enforce security policies by defining the allowed access types (read, write, execute) for physical memory. For example, if a page is marked as writable/executable in the virtual memory but the corresponding physical memory is read-only, any attempt to write or execute from that page will result in an access violation. This behavior prevents unauthorized modifications or execution of code, reinforcing security.
-3. **Memory Protection:** HVCI relies on the principle that physical memory protections override virtual memory permissions. Even if virtual memory is configured to be writable or executable, the physical memory settings enforced by the hypervisor will take precedence, ensuring that malicious code cannot run in the kernel.
+* **VTL0 - the normal world.** The ordinary Windows kernel, every driver, and every user-mode process.
+* **VTL1 - the secure world.** A small, separately signed secure kernel plus the trustlets that host security services.
 
-<Figure src="/assets/hvci-operation.png">HVCI operation - code pages are loaded in VTL0 as R/W, then verified by HVCI (skci.dll) in VTL1 which sets the final R-X permissions via the hypervisor</Figure>
+VTL1 can see into VTL0; VTL0 cannot see or write into VTL1. HVCI is a VTL1 service: kernel-mode code integrity runs in the secure kernel through `skci.dll` (the normal kernel's `ci.dll` handles the VTL0 side of the same policy), and the hypervisor enforces the result in the extended page tables. A full description of VTLs and trustlets is on the [VBS overview](/redteam/evasion/virtualization-based-security-vbs-bypass).
+
+### SLAT/EPT: two views of the same physical page
+
+On Intel, SLAT is implemented as **Extended Page Tables (EPT)**; AMD calls it **Rapid Virtualization Indexing (RVI)**. The normal kernel owns the ordinary page tables (PTEs) and can change them freely. The hypervisor owns the EPTEs, which map guest-physical addresses to system-physical addresses and carry the permissions used for the final translation.
+
+The EPTE view wins. If a PTE says a kernel page is writable and executable, but the EPTE says the underlying physical page is not executable, execution faults. This is why the classic driver-signature-enforcement tricks that flip a PTE or patch `g_CiOptions` do not grant code execution on an HVCI system: the hypervisor's second-level permission does not change with the attacker's page-table edit.
+
+HVCI enforces **W^X** for kernel memory: every kernel page is either writable with no-execute, or executable and read-only. There is no writable-and-executable kernel page to stage shellcode in.
+
+### What happens to a page of kernel code
+
+When a driver is loaded, the code-integrity subsystem validates the image against policy. On an HVCI system the secure kernel then sets the final protections for the driver's code pages through a hypercall, leaving them read-execute in VTL0. The normal kernel can still read the code, execute it, and use it as a ROP/JOP target - it simply cannot modify it or create new executable kernel pages of its own.
+
+<Figure src="/assets/hvci-operation.png">HVCI operation - code pages are loaded in VTL0 as read/write, validated by the secure kernel (skci.dll) in VTL1, and the hypervisor applies the final read/execute permissions</Figure>
+
+### What HVCI enforces
+
+* **W^X for kernel pages.** No writable-and-executable kernel memory, so there is nowhere to place unsigned kernel shellcode.
+* **Kernel code integrity in VTL1.** The secure kernel, not the normal kernel, decides whether a kernel image is allowed to execute.
+* **Protection of the kernel CFG bitmap.** The control-flow-guard bitmap used by kernel drivers is protected at the SLAT level, so an attacker cannot simply clear bits to redirect indirect calls.
+* **Protection of code-integrity state.** Microsoft's **Kernel Data Protection (KDP)** marks pages such as `ci.dll!g_CiOptions` read-only at the SLAT level; with HVCI, the code-integrity policy itself is outside the normal kernel's write reach.
+* **The vulnerable driver blocklist.** On supported Windows versions, HVCI enforces the Microsoft vulnerable driver blocklist, an inbox kernel-only WDAC policy (`driversipolicy.p7b`) that has been on by default since the Windows 11 2022 Update and is also enforced when Smart App Control or S mode is active. It is a list of known-exploitable signed drivers, not a behavioral control.
+
+### What HVCI does not do
+
+HVCI is a code-integrity control, not a kernel exploit mitigation in the broad sense. It does **not**:
+
+* **Stop signed drivers from loading.** A driver signed by a trusted authority is allowed to execute even if its IOCTL surface is vulnerable. That is the entire basis of [BYOVD](/redteam/evasion/endpoint-detection-respons-edr-bypass/bring-your-own-vulnerable-driver-byovd). HVCI verifies the signature, not the driver's behavior.
+* **Stop data-only attacks.** Once a signed vulnerable driver gives an attacker arbitrary kernel read/write, the attacker can modify `_EPROCESS` tokens, security callbacks, notify routines and other kernel data without executing a single unsigned instruction. No new executable page is required.
+* **Stop reuse of signed kernel code.** An attacker with kernel read/write can overwrite a return address on a kernel stack and ROP/JOP through gadgets in `ntoskrnl.exe`, `win32kfull.sys` or any other signed image. HVCI makes those pages read-only; it does not make them unusable as code.
+* **Protect user mode.** Userland unhooking, [process injection](/redteam/weapon/code-and-process-injection), API hooking and credential theft work exactly as they do without HVCI. See [ETW evasion](/redteam/evasion/etw-evasion) for the telemetry side of that boundary.
+* **Protect credentials.** Credential Guard is a separate VBS trustlet. HVCI can be running while Credential Guard is not, and vice versa.
+
+<Callout type="info">
+
+There is no generic, still-unpatched "HVCI bypass" that executes arbitrary unsigned kernel code on any system. CVE-2024-21305 was a real exception caused by buggy firmware leaving an RMRR range RWX; it was fixed in January 2024. On a patched system, the published techniques either obtain kernel read/write through a **signed vulnerable driver**, or reuse **signed kernel code and data** without ever executing anything unsigned. Treat HVCI as a constraint on the exploit chain - it removes the "allocate RWX kernel memory and jump" step - rather than a wall that gets switched off.
+
+</Callout>
+
+### Requirements
+
+HVCI needs the same platform features as VBS: CPU virtualization extensions with SLAT (Intel VT-x + EPT, or AMD-V + RVI), UEFI Secure Boot, and ideally an IOMMU (Intel VT-d / AMD-Vi) and TPM. On Intel, Mode-Based Execution Control (MBEC, Kaby Lake and later) and on AMD Guest Mode Execute Trap (GMET, Zen 2 and later) provide hardware support for the user/kernel execute separation; older CPUs emulate it with Restricted User Mode (RUM) and pay a performance cost.
+
+Memory integrity is enabled by default on clean installs of many new Windows 11 devices that meet the hardware and compatibility requirements. Microsoft's auto-enable criteria include an Intel 8th-generation (11th-generation on Windows 11 21H2), AMD Zen 2, or Snapdragon 8180 or later CPU, 8 GB of RAM, 64 GB of storage, virtualization enabled in firmware, and HVCI-compatible drivers. Microsoft has also been expanding enablement to eligible existing devices, but an in-place upgrade does not necessarily turn it on. For modern Windows 11 targets, "HVCI may be on" is still the right starting assumption.
+
 ## Practice
 
-TODO
+### Enumeration
+
+Confirm the actual state before choosing a technique. `SecurityServicesRunning` is the field that matters: a feature can be *configured* without being *running*.
+
+<Tabs items={['PowerShell', 'msinfo32', 'Registry']}>
+<Tab value="PowerShell">
+
+```powershell
+Get-CimInstance -ClassName Win32_DeviceGuard `
+  -Namespace root\Microsoft\Windows\DeviceGuard |
+  Select-Object VirtualizationBasedSecurityStatus,
+                SecurityServicesConfigured,
+                SecurityServicesRunning,
+                CodeIntegrityPolicyEnforcementStatus,
+                UsermodeCodeIntegrityPolicyEnforcementStatus
+```
+
+Interpretation:
+
+* `VirtualizationBasedSecurityStatus`: `0` = VBS off, `1` = enabled but not running, `2` = enabled and running.
+* `SecurityServicesRunning`: `2` = memory integrity (HVCI) running; `1` = Credential Guard running. Both can be present (`1, 2`).
+* `SecurityServicesConfigured`: `2` = memory integrity configured.
+* `CodeIntegrityPolicyEnforcementStatus`: `0` = off, `1` = audit, `2` = enforced (kernel CI policy).
+* `UsermodeCodeIntegrityPolicyEnforcementStatus`: the same scale for a WDAC user-mode policy.
+
+</Tab>
+
+<Tab value="msinfo32">
+
+Run `msinfo32.exe` and read the bottom of **System Summary**. Look at:
+
+* **Virtualization-based security** - reports whether VBS is running and which services are enabled.
+* **Virtualization-based security Services Running** - should name `Hypervisor-Enforced Code Integrity` when HVCI is active.
+
+This is the least noisy check on a live host, but it is GUI-only.
+
+</Tab>
+
+<Tab value="Registry">
+
+```cmd
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard" /v EnableVirtualizationBasedSecurity
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" /v Enabled
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" /v Locked
+```
+
+`Enabled=1` means configured. `Locked=1` means the setting is UEFI-locked: clearing the registry value alone will not disable it after a reboot. The registry is also where you look for a policy that was pushed by GPO or MDM.
+
+</Tab>
+</Tabs>
+
+### Signed vulnerable drivers (BYOVD)
+
+The most reliable path around HVCI is not a bypass of the hypervisor: it is a driver that the hypervisor is happy to run. HVCI validates the driver's signature and then enforces W^X on its code pages; it does not inspect the driver's IOCTL handlers. A signed driver with a vulnerable IOCTL still gives an attacker a kernel read/write primitive.
+
+The practical flow is:
+
+1. Find a signed driver with a useful primitive (arbitrary physical/virtual memory read or write, process manipulation, MSR access). [loldrivers.io](https://www.loldrivers.io/) and the [Microsoft vulnerable driver blocklist](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/microsoft-recommended-driver-block-rules) are the two starting points - the first lists candidates, the second lists the ones the platform will refuse to load on a patched, HVCI-enabled system.
+2. Load the driver. If it is not blocklisted, Windows accepts it as a signed kernel driver.
+3. Talk to its device object through `DeviceIoControl` and use the primitive to read/write kernel memory.
+4. Turn the primitive into an objective: modify the current process token to SYSTEM, disable EDR callbacks, patch a protected process, or read LSASS.
+
+<Callout type="warn">
+
+The blocklist is the control that matters here, and it is finite. HVCI plus an up-to-date blocklist blocks known-bad drivers; it does not block a signed driver that is vulnerable but not yet listed. Check `CiTool.exe -lp` and the CodeIntegrity event log for the policy actually in force before assuming a driver will load.
+
+</Callout>
+
+The load-and-exploit steps for specific drivers are covered on the [BYOVD page](/redteam/evasion/endpoint-detection-respons-edr-bypass/bring-your-own-vulnerable-driver-byovd), including `procexp.sys`, `truesight.sys` and `zam64.sys`. HVCI changes which drivers are usable, not how the exploitation works.
+
+An unsigned driver is a different problem - HVCI will not load it at all. For the signing side, see [signature evasion](/redteam/evasion/signature-evasion); for the driver-loading side, see [load unsigned drivers](/redteam/evasion/endpoint-detection-respons-edr-bypass/load-unsigned-drivers).
+
+### Data-only attacks
+
+Once you have kernel read/write, you do not need to execute anything in the kernel. The following objectives are all data-only and therefore unaffected by W^X:
+
+* **Token manipulation.** Walk `_EPROCESS.ActiveProcessLinks`, find the current process, and replace its token with a SYSTEM token copied from `winlogon.exe` or `lsass.exe`. No code execution, no new thread.
+* **Callback and notify-routine removal.** EDR products register kernel callbacks (`PsSetCreateProcessNotifyRoutineEx`, image-load notify routines, object callbacks) and ETW providers. Clearing the callback arrays or zeroing the registration removes telemetry without touching code pages; the userland equivalent is covered on the [ETW evasion](/redteam/evasion/etw-evasion) page.
+* **Protected-process manipulation.** Clear `_EPROCESS.Protection` on a PPL anti-malware process, then terminate or dump it with ordinary userland APIs.
+* **Credential access.** Disable Credential Guard's protections, or read [LSASS](/redteam/credentials/os-credentials/windows-and-active-directory/lsass) directly, using the kernel primitive rather than a userland dump.
+
+This is where tools such as [EDRSandblast](https://github.com/wavestone-cdt/EDRSandblast) operate: a vulnerable signed driver supplies the kernel primitive, and the tool uses it to remove callbacks and ETW TI, bypass PPL and dump credentials. The same page on [BYOVD](/redteam/evasion/endpoint-detection-respons-edr-bypass/bring-your-own-vulnerable-driver-byovd) covers the driver side; the important part for HVCI is that none of these steps require an executable kernel page.
+
+### Code reuse: ROP through signed images
+
+HVCI prevents *new* executable kernel code. It does not prevent *existing* signed code from being used. With an arbitrary kernel write, an attacker can overwrite a return address on a kernel thread's stack and build a ROP chain out of gadgets in `ntoskrnl.exe` or any other signed driver.
+
+The practical constraints are:
+
+* **Kernel CFG does not validate backward edges.** Control-flow guard checks indirect calls, not `ret`. Overwriting a return address is therefore not stopped by kCFG.
+* **Kernel CET does.** Newer Windows builds and CPUs can enable kernel-mode hardware-enforced stack protection (KCET), which validates return addresses against a shadow stack. Check `nt!KeIsKernelCetEnabled` (or the `Kernel-mode Hardware-enforced Stack Protection` value in `Win32_DeviceGuard`) before relying on a return-address overwrite.
+* **The chain must stay in signed code.** Every gadget address must point into a page that the secure kernel validated. That is not a limitation in practice: `ntoskrnl.exe` is large, and the attacker only needs a handful of gadgets to call an existing kernel API.
+
+Connor McGarr's write-up [Exploit Development: No Code Execution? No Problem!](https://connormcgarr.github.io/hvci/) demonstrates the complete chain on a `dbutil_2_3.sys` primitive: leak a `KTHREAD`, overwrite a return address on its kernel stack, and ROP into `PsGetCurrentProcess` to obtain the `_EPROCESS` pointer. The article calls this an "HVCI-compliant" attack rather than a bypass, which is the correct framing.
+
+### The firmware exception: CVE-2024-21305
+
+HVCI's root of trust is the hypervisor, and the hypervisor trusts the firmware's memory map. CVE-2024-21305 - found by Satoshi Tanda, root-caused with Andrea Allievi, and fixed on 9 January 2024 - was a genuine HVCI bypass caused by breaking that trust.
+
+Buggy UEFI firmware failed to mark the reserved-memory ranges described by the ACPI DMAR table's RMRR entries as reserved in the UEFI memory map. During IOMMU setup, Hyper-V identity-mapped those ranges RWX because it could not yet know whether HVCI would be enabled. When the secure kernel later applied the default VTL protection (read/write, no execute) with `HvRegisterVsmPartitionConfig`, it removed execute only from frames that appeared in the UEFI memory map. The omitted RMRR pages therefore stayed RWX.
+
+A root-partition driver could map a linear address onto one of those guest-physical addresses, write shellcode there, and execute it in kernel mode - bypassing HVCI without a hypervisor exploit. Three of the seven devices in the reporter's sample were affected, ranging from 6th- to 10th-generation Intel processors. Microsoft fixed the firmware on its commercial devices and changed Hyper-V to remove execute from RMRR PFNs by default on all systems.
+
+The lesson is not that HVCI is easy to bypass; it is that a generic bypass requires a bug in the hypervisor, the secure kernel, or the firmware, not a userland trick. Check the firmware and Windows build before assuming a hardware-level bypass is available.
+
+### Disabling HVCI
+
+Disabling HVCI is a persistence-style move: it requires a reboot and it turns off VBS features that may be protecting other things (notably Credential Guard). It is loud, but it converts a constrained kernel exploit into an unconstrained one.
+
+<Tabs items={['Registry', 'bcdedit', 'Group Policy']}>
+<Tab value="Registry">
+
+```cmd
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" /v Enabled /t REG_DWORD /d 0 /f
+shutdown /r /t 0
+```
+
+If `Locked=1`, the value is UEFI-locked. Clearing the registry value will not survive the reboot; the setting has to be changed in the UEFI firmware (or by disabling Secure Boot, depending on how it was locked).
+
+</Tab>
+
+<Tab value="bcdedit">
+
+```cmd
+bcdedit /set hypervisorlaunchtype off
+shutdown /r /t 0
+```
+
+This disables the hypervisor entirely. VBS, HVCI and Credential Guard all stop running after the reboot. It is the bluntest option and the easiest to detect: the boot configuration change is a registry write to the BCD store and the next boot no longer reports VBS as running.
+
+</Tab>
+
+<Tab value="Group Policy">
+
+On a domain-joined host with GPO write access:
+
+```
+Computer Configuration > Administrative Templates > System > Device Guard
+  > Turn On Virtualization Based Security
+    > Virtualization Based Protection of Code Integrity: Disabled
+```
+
+After `gpupdate /force` and a reboot, memory integrity is off. If the policy is UEFI-locked, the GPO cannot override the lock.
+
+</Tab>
+</Tabs>
+
+<Callout type="warn">
+
+Turning VBS off also turns off [Credential Guard](/redteam/evasion/virtualization-based-security-vbs-bypass/credential-guard-bypass). On a host where both were enabled, disabling HVCI may return credentials to VTL0 `lsass.exe` - a useful side effect, but also a large change in the host's security posture that defenders will notice.
+
+</Callout>
+
+## Detection
+
+HVCI is designed to be quiet when it works: blocks happen in the hypervisor, and a successful data-only attack may never generate an image-load or thread-creation event. Detection therefore leans on the CodeIntegrity log, driver-load telemetry and state changes.
+
+| Indicator | Source |
+|---|---|
+| A file did not meet the HVCI policy | CodeIntegrity/Operational event **3111** |
+| A driver was blocked for HVCI compatibility | CodeIntegrity/Operational event **3087** |
+| Page-hash failure while HVCI is enabled | CodeIntegrity/Operational event **3074** |
+| Kernel driver blocked by policy / signature problems | CodeIntegrity/Operational events **3004**, **3010**, **3023**, **3033**, **3077**; signature detail in **3089** |
+| Suspicious or blocklisted driver loaded | Sysmon event **6** (DriverLoad); Security event **7045** (service installed) with a driver path |
+| HVCI state changed | Registry writes to `DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity`; Sysmon event **13**; WMI polling of `Win32_DeviceGuard.SecurityServicesRunning` |
+| `bcdedit /set hypervisorlaunchtype off` | Security event **4688** / Sysmon event **1** with the command line; next boot reports VBS off |
+| BYOVD driver names and kernel read/write behavior | EDR kernel sensor; driver blocklist alerts; loldrivers-style name matching |
+| Kernel callback removal / token theft | EDR kernel telemetry; no standard Windows event - this is why kernel sensors matter |
+
+<Callout type="info">
+
+HVCI status is per-boot. Polling `Win32_DeviceGuard` is useful for building a baseline, but a change only takes effect after a reboot. An attacker who disables HVCI and reboots leaves a gap between the registry/BCD change and the new boot - correlate those events rather than only looking at the post-reboot state.
+
+</Callout>
 
 ## Resources
 
+<ResourceCard href="https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity" title="Enable memory integrity | Microsoft Learn" description="learn.microsoft.com" />
 <ResourceCard href="https://connormcgarr.github.io/hvci/" title="Exploit Development: No Code Execution? No Problem! Living The Age of VBS, HVCI, and Kernel CFG" description="connormcgarr.github.io" />
+<ResourceCard href="https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/microsoft-recommended-driver-block-rules" title="Microsoft recommended driver block rules | Microsoft Learn" description="learn.microsoft.com" />
+<ResourceCard href="https://infocondb.org/con/def-con/def-con-30/running-rootkits-like-a-nation-state-hacker" title="Running Rootkits Like A Nation-State Hacker - DEF CON 30" description="infocondb.org" />
+<ResourceCard href="https://tandasat.github.io/blog/2024/01/15/CVE-2024-21305.html" title="CVE-2024-21305: Hunting down the HVCI bug in UEFI | Satoshi Tanda" description="tandasat.github.io" />
+<ResourceCard href="https://github.com/tandasat/CVE-2024-21305" title="CVE-2024-21305 proof of concept | Satoshi Tanda" description="github.com" />
+<ResourceCard href="https://github.com/wavestone-cdt/EDRSandblast" title="EDRSandblast - weaponize a vulnerable signed driver to bypass EDR" description="github.com" />
+
+<Card href="/redteam/evasion/endpoint-detection-respons-edr-bypass/bring-your-own-vulnerable-driver-byovd" title="Bring Your Own Vulnerable Driver (BYOVD)" />
+<Card href="/redteam/evasion/endpoint-detection-respons-edr-bypass/hypervisor-code-integrity-hvci-disallowed-images" title="Hypervisor Code Integrity (HVCI) Disallowed Images" />
+<Card href="/redteam/evasion/virtualization-based-security-vbs-bypass/credential-guard-bypass" title="Credential Guard bypass" />
+<Card href="/redteam/evasion/virtualization-based-security-vbs-bypass/windows-defender-application-control-wdac-bypass" title="Windows Defender Application Control (WDAC) Bypass" />

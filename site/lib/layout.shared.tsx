@@ -1,4 +1,5 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
+import { Rss } from 'lucide-react';
 import { gitConfig } from './shared';
 import { withBase } from './seo';
 
@@ -20,5 +21,15 @@ export function baseOptions(): BaseLayoutProps {
       ),
     },
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
+    links: [
+      {
+        type: 'icon',
+        label: 'RSS feed',
+        text: 'RSS',
+        icon: <Rss className="size-4" />,
+        url: withBase('/rss.xml'),
+        external: true,
+      },
+    ],
   };
 }
