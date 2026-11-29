@@ -10,6 +10,10 @@ const withMDX = createMDX();
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '/redbook';
 
 const config = {
+  // Turbopack walks up looking for a lockfile to choose the project root. A
+  // stray package-lock.json in the parent Website/ directory otherwise makes
+  // the root land outside this repo, breaking module and asset resolution.
+  turbopack: { root: import.meta.dirname },
   output: 'export',
   basePath,
   trailingSlash: true,

@@ -1,7 +1,177 @@
 ---
 title: "MockingJay"
-wip: true
-icon: Construction
+description: "Reusing a legitimate module's existing RWX section to execute shellcode without allocation, protection changes or a new thread (Security Joes, 2023)"
 ---
 
-[https://github.com/caueb/Mockingjay](https://github.com/caueb/Mockingjay)
+## Theory
+
+**MockingJay** is a process-injection technique published by **Security Joes on 27 June 2023**. Its premise is simple and unusual: instead of allocating memory and changing its protection to RWX, find a legitimate DLL that already has a **read/write/execute section**, load that DLL into the target, write shellcode into the existing section, and let the target's normal execution reach it.
+
+Most injection detection is built around the allocation primitive: `VirtualAllocEx`, `NtAllocateVirtualMemory`, `VirtualProtect`, `NtProtectVirtualMemory`, `CreateRemoteThread`, `NtCreateThreadEx`. MockingJay avoids all of them. There is no allocation, no permission change, and no new thread. The executable memory is a section of a signed, legitimate module that was already mapped by the loader.
+
+The canonical carrier in the research is **`msys-2.0.dll`**, the Cygwin/MSYS2 POSIX runtime shipped with Visual Studio 2022 Community and Git for Windows. That build contains a roughly **16 KB section** marked RWX. The exact DLL and section vary by version; the technique is not tied to `msys-2.0.dll` forever.
+
+<Callout type="info">
+
+MockingJay is **not** `NtMapViewOfSection` injection and does **not** create a section. The confusion is common: section mapping is a different technique that creates and maps a new section; MockingJay reuses a section that already exists inside a loaded module. It is closer in spirit to [module stomping](/redteam/weapon/code-and-process-injection/module-stomping-shellcode-injection) than to section injection.
+
+</Callout>
+
+### Self-injection
+
+The self-injection flow runs entirely in the attacker's own process and is often used to remove EDR userland hooks:
+
+1. `LoadLibraryW("...\\msys-2.0.dll")` loads the carrier module.
+2. `GetModuleInformation` returns the module base and size.
+3. Parse the PE section headers and find a section whose characteristics include `IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_WRITE` (and usually `IMAGE_SCN_MEM_READ`).
+4. `memcpy` shellcode to `moduleBase + section.VirtualAddress`. The page is already writable, so no `VirtualProtect` is needed.
+5. Execute it through a function pointer, or use the region to build syscall stubs (a Hell's Gate-style unhooking primitive).
+
+The self-injection path can avoid `NtWriteVirtualMemory` and `NtProtectVirtualMemory` entirely because the `memcpy` is an ordinary memory write to a page that is already RWX.
+
+### Remote injection
+
+The published remote flow uses a trusted process that loads the same carrier:
+
+1. `CreateProcessW("ssh.exe", "ssh.exe decoy@decoy.dom", ..., DEBUG_ONLY_THIS_PROCESS | DEBUG_PROCESS, ...)`. `ssh.exe` is a normal Cygwin/MSYS binary that loads `msys-2.0.dll`.
+2. `OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid)`.
+3. `WriteProcessMemory` writes shellcode to the address of the RWX section inside the target's mapped `msys-2.0.dll`.
+4. **No `CreateRemoteThread`.** The shellcode executes when `ssh.exe`'s normal execution flow reaches the overwritten region.
+5. The shellcode loads a follow-on DLL (the PoC uses `MyLibrary.dll`) and establishes a reverse shell.
+
+The original PoC hard-coded the remote address (`0x21022D120` in the tested build) because that `msys-2.0.dll` build did not use ASLR. That is a property of the specific carrier, not a general guarantee; a robust implementation resolves the module base and section offset in the target.
+
+### Why it is stealthy - and where the claim ends
+
+MockingJay removes the signals that most EDR products associate with injection:
+
+* no `VirtualAllocEx` / `NtAllocateVirtualMemory`;
+* no `VirtualProtect` / `NtProtectVirtualMemory`;
+* no `CreateRemoteThread` / `NtCreateThreadEx`;
+* code executes from a module-backed RWX region of a trusted process.
+
+It does **not** remove every signal. The remote variant still uses `WriteProcessMemory` (which many EDRs hook), spawns a child process with debug flags, and relies on the target's execution flow reaching the overwritten section. The "threadless" property means execution happens on an existing thread when that flow arrives; it is not an autonomous trigger.
+
+<Callout type="warn">
+
+Do not treat "MockingJay" as a universal bypass. It depends on a third-party DLL shipping an RWX section, a target process that loads it, and - in the published remote PoC - a fixed address and a code path that reaches the section. The underlying primitive (reusing naturally RWX memory) predates the 2023 write-up; community prior art goes back to at least 2018. The value of the research is the named, reproducible technique, not a Windows vulnerability.
+
+</Callout>
+
+### ATT&CK mapping
+
+* **[T1055 - Process Injection](https://attack.mitre.org/techniques/T1055/)** - the remote variant crosses a process boundary.
+* **T1055.001 - Dynamic-link Library Injection** is an approximate mapping for the payload-DLL step (the shellcode loads a follow-on DLL).
+* **T1027.009 - Embedded Payloads** optionally applies when the shellcode is embedded in the loader.
+
+## Practice
+
+### Finding an RWX section
+
+The `caueb/Mockingjay` proof of concept includes `rwx_finder.py`, which scans DLLs for sections with RWX characteristics. A minimal manual version is a PE parse:
+
+```cpp
+HMODULE hMod = LoadLibraryW(L"C:\\path\\to\\msys-2.0.dll");
+MODULEINFO mi{};
+GetModuleInformation(GetCurrentProcess(), hMod, &mi, sizeof(mi));
+
+auto* dos = static_cast<PIMAGE_DOS_HEADER>(mi.lpBaseOfDll);
+auto* nt  = reinterpret_cast<PIMAGE_NT_HEADERS>(
+    static_cast<BYTE*>(mi.lpBaseOfDll) + dos->e_lfanew);
+auto* sec = IMAGE_FIRST_SECTION(nt);
+
+for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
+    if ((sec->Characteristics & IMAGE_SCN_MEM_EXECUTE) &&
+        (sec->Characteristics & IMAGE_SCN_MEM_WRITE)) {
+        void* rwx = static_cast<BYTE*>(mi.lpBaseOfDll) + sec->VirtualAddress;
+        // rwx is writable and executable without any protection change
+    }
+}
+```
+
+### Self-injection
+
+```cpp
+#include <cstring>
+
+unsigned char shellcode[] = { /* ... */ };
+
+HMODULE hMod = LoadLibraryW(L"C:\\path\\to\\msys-2.0.dll");
+MODULEINFO mi{};
+GetModuleInformation(GetCurrentProcess(), hMod, &mi, sizeof(mi));
+
+// ... locate the RWX section as above ...
+std::memcpy(rwx, shellcode, sizeof(shellcode));
+
+auto entry = reinterpret_cast<void(*)()>(rwx);
+entry();
+```
+
+The `memcpy` writes to a page that is already RWX; there is no `VirtualAlloc` and no `VirtualProtect`. The execution is a normal indirect call from the current thread.
+
+### Remote injection
+
+The published remote flow can be summarized as:
+
+```cpp
+STARTUPINFOW si{};
+PROCESS_INFORMATION pi{};
+CreateProcessW(
+    L"C:\\Program Files\\Git\\usr\\bin\\ssh.exe",
+    const_cast<LPWSTR>(L"ssh.exe decoy@decoy.dom"),
+    nullptr, nullptr, FALSE,
+    DEBUG_ONLY_THIS_PROCESS | DEBUG_PROCESS,
+    nullptr, nullptr, &si, &pi);
+
+HANDLE hProcess = OpenProcess(PROCESS_ALL_ACCESS, FALSE, pi.dwProcessId);
+WriteProcessMemory(hProcess, reinterpret_cast<LPVOID>(0x21022D120),
+                   shellcode, sizeof(shellcode), nullptr);
+
+// No CreateRemoteThread: wait for the target's normal execution to reach
+// the overwritten section, then clean up the debugged child.
+```
+
+<Callout type="warn">
+
+The hard-coded `0x21022D120` is specific to the `msys-2.0.dll` build used in the PoC and works only because that build does not randomize the module base. On another build, resolve the module base and section RVA in the target first, and do not assume the address is stable.
+
+</Callout>
+
+### Practical notes
+
+* **Carrier choice.** Any signed or trusted module with an RWX section works. The `rwx_finder.py` script is the fastest way to inventory candidates on a given host.
+* **Target choice.** The remote variant needs a process that loads the carrier and executes code near the overwritten section. `ssh.exe` was chosen because it loads `msys-2.0.dll` and has a predictable flow.
+* **No new thread.** Execution happens on an existing thread. That is the detection gap and also the reliability constraint: if the target never reaches the section, the payload never runs.
+* **Related techniques.** [Reflective DLL injection](/redteam/weapon/code-and-process-injection/reflective-dll-injection) implements its own loader; [NtMapViewOfSection injection](/redteam/weapon/code-and-process-injection/ntmapviewofsection-injection) maps a section rather than reusing one; [module stomping](/redteam/weapon/code-and-process-injection/module-stomping-shellcode-injection) overwrites a legitimate module. MockingJay is the variant that changes neither allocation nor protection.
+* **Debug flags.** The PoC's `DEBUG_ONLY_THIS_PROCESS | DEBUG_PROCESS` flags create a visible debug relationship between the injector and `ssh.exe`; they are an operational and detection artifact, not a requirement of the core primitive.
+
+## Detection
+
+| Indicator | Source |
+|---|---|
+| `WriteProcessMemory` targeting a loaded module's executable section | EDR/ETW userland or Threat-Intelligence telemetry; most remote writes go to private allocations, so a module-section destination is high signal |
+| RWX section in a loaded module | Memory scan / PE section inventory; baseline the modules that legitimately ship RWX sections |
+| Module-backed executable memory whose bytes differ from disk | Compare in-memory section content with the on-disk DLL (pe-sieve, memory integrity tooling) |
+| Process opened with VM write + VM operation rights | Sysmon event **10** (ProcessAccess) with `GrantedAccess` containing `0x0008` and `0x0020` |
+| Child process launched with debug flags | Process creation telemetry (Sysmon **1**) for the carrier process and its arguments |
+| Follow-on DLL loaded by shellcode | Sysmon **7** (ImageLoad) for an unexpected DLL in the target |
+| No `CreateRemoteThread` event | Sysmon **8** absent despite code execution in the target |
+
+<Callout type="info">
+
+The signal that survives most easily is the **write destination**: a remote write into an executable section of a loaded, signed module is unusual. The second is the **module's section permissions**: an RWX section that suddenly contains shellcode is a memory-integrity finding, not an API-call finding.
+
+</Callout>
+
+## Resources
+
+<ResourceCard href="https://www.securityjoes.com/post/process-mockingjay-echoing-rwx-in-userland-to-achieve-code-execution" title="Process Mockingjay: Echoing RWX In Userland To Achieve Code Execution | Security Joes" description="www.securityjoes.com" />
+<ResourceCard href="https://github.com/caueb/Mockingjay" title="caueb/Mockingjay - self-injection proof of concept and rwx_finder" description="github.com" />
+<ResourceCard href="https://github.com/ewby/Mockingjay_POC" title="ewby/Mockingjay_POC - self-inject and remote ssh.exe proof of concept" description="github.com" />
+<ResourceCard href="https://whiteknightlabs.com/2023/07/06/mockingjay-memory-allocation-primitive/" title="MockingJay: A Memory Allocation Primitive | White Knight Labs" description="whiteknightlabs.com" />
+<ResourceCard href="https://riccardoancarani.github.io/2023-07-31-mockingjay-what-is-old-is-new-again/" title="MockingJay: What Is Old Is New Again | Riccardo Ancarani" description="riccardoancarani.github.io" />
+<ResourceCard href="https://attack.mitre.org/techniques/T1055/" title="Process Injection, T1055 - MITRE ATT&CK" description="attack.mitre.org" />
+
+<Card href="/redteam/weapon/code-and-process-injection/module-stomping-shellcode-injection" title="Module Stomping Shellcode Injection" />
+<Card href="/redteam/weapon/code-and-process-injection/poolparty" title="PoolParty" />
+<Card href="/redteam/weapon/code-and-process-injection/dll-injection" title="DLL Injection" />

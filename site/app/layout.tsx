@@ -12,7 +12,10 @@ export const metadata: Metadata = {
   title: { default: siteName, template: '%s | The Red-Book' },
   description: siteDescription,
   applicationName: siteName,
-  alternates: { canonical: siteUrl },
+  alternates: {
+    canonical: siteUrl,
+    types: { 'application/rss+xml': `${siteUrl}/rss.xml` },
+  },
   openGraph: {
     type: 'website',
     siteName,

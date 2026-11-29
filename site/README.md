@@ -35,6 +35,18 @@ even if you forget to add it. Note two asymmetric rules:
   as an ordinary child and leaves the folder header a dead toggle
 - the **root** must list `index` first, or the intro page sorts last
 
+## Feed
+
+`/rss.xml` is a static RSS 2.0 feed of the 40 most recently updated pages,
+generated at build time by `app/rss.xml/route.ts`. MDX has no date field, so
+`lib/page-dates.ts` derives each page's date from `git log`; commits that only
+refresh link metadata, the GitBook migration, and `[skip ci]` commits are
+ignored, and `wip: true` pages are excluded. The same dates populate
+`lastModified` in `sitemap.xml`.
+
+The build therefore needs the full git history (`fetch-depth: 0` in CI), and
+the feed is advertised in every page's `<head>` via `alternates.types`.
+
 ## Resource links
 
 `<Card href="https://…">` renders with the target's real title and favicon.

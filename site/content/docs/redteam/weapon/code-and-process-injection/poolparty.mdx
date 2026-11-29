@@ -1,7 +1,131 @@
 ---
 title: "PoolParty"
-wip: true
-icon: Construction
+description: "Thread-pool work-item injection: making the target's own thread pool call attacker-controlled code (SafeBreach, 2023)"
 ---
 
-[https://github.com/SafeBreach-Labs/PoolParty](https://github.com/SafeBreach-Labs/PoolParty)
+## Theory
+
+Every Windows process has a user-mode **thread pool** (`TP_POOL`), managed by a **worker factory** (`TpWorkerFactory`) that owns the worker threads and the queues they service. The pool has three work sources:
+
+* a **task queue** for regular work items (`TP_WORK`);
+* an **I/O completion queue** (a kernel `KQUEUE`/IOCP) for asynchronous items (`TP_WAIT`, `TP_IO`, `TP_ALPC`, `TP_JOB`, `TP_DIRECT`);
+* a **timer queue** for `TP_TIMER`.
+
+PoolParty, published by **Alon Leviev of SafeBreach at Black Hat Europe 2023** (December 2023), is a set of process-injection techniques that abuse this machinery. Instead of creating a remote thread or queueing an APC, PoolParty makes the target's **own thread pool** invoke an attacker-controlled callback. The callback is often triggered by a completely legitimate action - a file write, an event, an ALPC connection, a job assignment, or a timer expiry.
+
+That is the evasion idea: EDR products historically watched the execution primitive (`CreateRemoteThread`, APC, thread hijacking). PoolParty avoids those APIs and uses the target's normal pool workers, so the execution looks like ordinary thread-pool activity.
+
+### The common sequence
+
+The public PoC follows roughly the same pattern for every variant:
+
+1. **Open the target** with `OpenProcess(0x478)` - `PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION | PROCESS_DUP_HANDLE | PROCESS_QUERY_INFORMATION`.
+2. **Find the pool objects.** `NtQueryInformationProcess(ProcessHandleInformation)` enumerates the target's handles; `DuplicateHandle` copies the `TpWorkerFactory` (and, depending on the variant, an `IoCompletion` or `IRTimer`) into the injector; `NtQueryObject` confirms the object type.
+3. **Leak the pool layout.** `NtQueryInformationWorkerFactory(WorkerFactoryBasicInformation = 7)` returns `StartRoutine`, `StartParameter` (the remote `TP_POOL*`) and `TotalWorkerCount`.
+4. **Write attacker data.** `VirtualAllocEx` + `WriteProcessMemory` place shellcode, and in most variants a forged `TP_*` structure, in the target. Variant 1 is the exception: it writes shellcode directly over the code at the worker factory's `StartRoutine`.
+5. **Link or queue the work.** The forged structure is linked into the target pool's task queue, completion queue or timer queue, or the worker factory is reconfigured.
+6. **Trigger a legitimate operation.** A file write, `SetEvent`, `NtAlpcConnectPort`, `AssignProcessToJobObject`, `ZwSetIoCompletion`, or timer expiry causes a pool worker to call the attacker callback.
+
+### The eight variants
+
+SafeBreach names the variants by the structure they insert. The numbering differs between the blog and the tool/slides (blog: 3 = `TP_IO`, 4 = `TP_WAIT`; tool/slides: 3 = `TP_WAIT`, 4 = `TP_IO`), so use the names.
+
+| Variant (name) | Structure / queue | Trigger |
+|---|---|---|
+| **Worker Factory Start Routine Overwrite** | Worker factory | Overwrite the code at `StartRoutine` (normally `ntdll!TppWorkerThread`) with shellcode; `NtSetInformationWorkerFactory(WorkerFactoryThreadMinimum = TotalWorkerCount + 1)` creates a new worker that starts in the shellcode |
+| **`TP_WORK`** | Task queue | Build a remote `TP_WORK`, set `CleanupGroupMember.Pool` to the remote `TP_POOL`, `WorkState = 2`, and overwrite `TP_POOL.TaskQueue[HIGH].Queue.Flink/Blink` to point at the remote `TP_TASK.ListEntry` - a reimplementation of the internal `TpPostTask` |
+| **`TP_WAIT`** | I/O completion queue | Remote `TP_WAIT` + `TP_DIRECT`; `ZwAssociateWaitCompletionPacket` against the target IOCP; `SetEvent` triggers |
+| **`TP_IO`** | I/O completion queue | `CreateFile` + `CreateThreadpoolIo`; remote `TP_IO`; `ZwSetInformationFile(FileReplaceCompletionInformation)` binds the file to the target IOCP with the remote `TP_IO->Direct` key; `WriteFile` triggers |
+| **`TP_ALPC`** | I/O completion queue | `NtAlpcCreatePort` + `TpAllocAlpcCompletion`; `NtAlpcSetInformation(AlpcAssociateCompletionPortInformation)`; `NtAlpcConnectPort` triggers |
+| **`TP_JOB`** | I/O completion queue | `CreateJobObject` + `TpAllocJobNotification`; `SetInformationJobObject(JobObjectAssociateCompletionPortInformation)`; `AssignProcessToJobObject` triggers |
+| **`TP_DIRECT`** | I/O completion queue | Craft a remote `TP_DIRECT` whose callback is shellcode; `ZwSetIoCompletion(target IOCP, key = remote TP_DIRECT)` - the simplest variant, no proxy object |
+| **`TP_TIMER`** | Timer queue | Duplicate the worker factory and `IRTimer`; build and patch a remote `TP_TIMER`; overwrite `TP_POOL.TimerQueue.AbsoluteQueue.WindowStart.Root/WindowEnd.Root`; `NtSetTimer2` expires the queue and invokes `TppTimerQueueExpiration` |
+
+### What the PoC does *not* use
+
+The published implementation does not call `NtCreateThreadEx`, `RtlQueueWorkItem`, `TpAllocWork` or `TpPostWork`. It uses Win32 wrappers such as `VirtualAllocEx` and `WriteProcessMemory`, which issue `NtAllocateVirtualMemory` and `NtWriteVirtualMemory`, plus native APIs including:
+
+* `NtQueryInformationProcess` (handle enumeration)
+* `NtQueryInformationWorkerFactory`
+* `NtSetInformationWorkerFactory` (variant 1)
+* `ZwSetIoCompletion`
+* `ZwSetInformationFile`
+* `ZwAssociateWaitCompletionPacket`
+* `NtAlpc*`
+* `NtSetTimer2`
+
+`RtlQueueWorkItem` queues to the *caller's* default pool, so it cannot target a remote process. `TpPostTask` is the internal ntdll routine whose list insertion variant 2 reproduces; it is not called directly.
+
+### Constraints
+
+* **Privilege.** Same-user targets need no administrator rights; the PoC's `-D` option enables `SeDebugPrivilege` for higher-integrity targets.
+* **Handle access.** `PROCESS_DUP_HANDLE` is required. Handle duplication into a PPL/protected process is expected to fail and was not demonstrated by the researchers.
+* **Bitness.** The remote `TP_POOL` and `TP_*` parsing assumes matching pointer size. Cross-bitness was not demonstrated.
+* **Build sensitivity.** No official Windows build matrix was published. The layouts are undocumented, so effectiveness is build-specific; "all processes without limitations" is the vendor's claim, not a guarantee.
+* **Residual telemetry.** The PoC still allocates RWX memory and uses `WriteProcessMemory`; PoolParty avoids the *execution* primitive, not every detectable step.
+
+### ATT&CK mapping
+
+* **[T1055 - Process Injection](https://attack.mitre.org/techniques/T1055/)** - defense evasion, execution and privilege escalation.
+* **[T1106 - Native API](https://attack.mitre.org/techniques/T1106/)** - the technique depends on native worker-factory and completion APIs.
+
+There is no dedicated ATT&CK sub-technique for thread-pool work-item insertion.
+
+## Practice
+
+### Running the research tool
+
+The SafeBreach PoC is a Windows executable with a variant selector and a target PID:
+
+```cmd
+PoolParty.exe -V <variant> -P <target PID>
+```
+
+The default payload is `WinExec("calc.exe")`; the researchers changed `g_Shellcode` in `main.cpp` for other payloads. The repository contains the full implementation of all eight variants and is the reference for the structure layouts.
+
+<Callout type="warn">
+
+The numbering changed between publications. If you are following the blog, `TP_IO` and `TP_WAIT` are swapped relative to the tool and slides. Use the variant name, not the number, when reproducing results or writing detection logic.
+
+</Callout>
+
+### What to expect in the target
+
+* **Variant 1** modifies the code at `ntdll!TppWorkerThread` in the target. The bytes no longer match the on-disk `ntdll.dll`; a new worker thread starts in shellcode but its start address looks like a normal ntdll routine.
+* **Variants 2-8** leave `ntdll` code intact but create a forged `TP_*` structure in private memory and link it into a pool queue. The pool's queue pointers then reference an allocation that is not part of the normal pool heap.
+* **All variants** execute on an existing worker thread. Sysmon event 8 (`CreateRemoteThread`) is absent, and thread-start telemetry is weak because the worker's start address is legitimate.
+
+### Why it is interesting
+
+PoolParty is a good example of a general trend: as EDR products moved from API hooks to behavioral detections, injection research moved from "which API creates a thread" to "which legitimate mechanism can be made to call my code." The thread pool is one such mechanism; [MockingJay](/redteam/weapon/code-and-process-injection/mockingjay) is another, and [APC injection](/redteam/weapon/code-and-process-injection/ntqueueapcthread-and-nttestalert-shellcode-execution) and [NtMapViewOfSection injection](/redteam/weapon/code-and-process-injection/ntmapviewofsection-injection) avoid `CreateRemoteThread` in different ways. The same logic applies to timers, completion ports and callback registries.
+
+## Detection
+
+| Indicator | Source |
+|---|---|
+| Target opened with `PROCESS_DUP_HANDLE` + VM write + VM operation | Sysmon event **10** (ProcessAccess): `GrantedAccess` containing `0x478` (the PoC's mask) or the component bits `0x40`, `0x20`, `0x08` |
+| Cross-process duplication of `TpWorkerFactory`, `IoCompletion` or `IRTimer` | Handle auditing / EDR handle telemetry; `NtQueryObject` type names in the source process |
+| Remote `NtSetInformationWorkerFactory`, `NtSetIoCompletion`, `NtSetTimer2`, `NtAlpcSetInformation` | ETW Threat-Intelligence / EDR kernel telemetry; exact event coverage is build- and vendor-dependent |
+| RWX allocation containing shellcode | Memory scan; private RWX region in the target |
+| Forged `TP_*` structure in private memory | Pool queue pointers referencing a private allocation rather than the normal pool heap; memory forensics |
+| `ntdll!TppWorkerThread` bytes differ from disk (variant 1) | Compare in-memory `ntdll` code with the on-disk image; code-integrity/EDR memory integrity checks |
+| No `CreateRemoteThread` event | Sysmon **8** absent despite a new worker thread - the absence is the signal |
+
+<Callout type="info">
+
+PoolParty's own "fully undetectable" claim was a **December 2023 test result against five EDR products**, not a durable property. Later EDR updates and community analyses have added coverage. Treat the claim as a historical data point and verify against the target's actual stack.
+
+</Callout>
+
+## Resources
+
+<ResourceCard href="https://www.blackhat.com/eu-23/briefings/schedule/index.html#the-pool-party-you-will-never-forget-new-process-injection-techniques-using-windows-thread-pools-35446" title="The Pool Party You Will Never Forget - Black Hat Europe 2023" description="www.blackhat.com" />
+<ResourceCard href="https://i.blackhat.com/EU-23/Presentations/EU-23-Leviev-The-Pool-Party-You-Will-Never-Forget.pdf" title="PoolParty - Black Hat Europe 2023 slides" description="i.blackhat.com" />
+<ResourceCard href="https://www.safebreach.com/blog/process-injection-using-windows-thread-pools" title="Process Injection Using Windows Thread Pools | SafeBreach" description="www.safebreach.com" />
+<ResourceCard href="https://github.com/SafeBreach-Labs/PoolParty" title="SafeBreach-Labs/PoolParty - proof of concept" description="github.com" />
+<ResourceCard href="https://www.helpnetsecurity.com/2023/12/12/pool-party-process-injection/" title="PoolParty process injection techniques | Help Net Security" description="www.helpnetsecurity.com" />
+<ResourceCard href="https://attack.mitre.org/techniques/T1106/" title="Native API, T1106 - MITRE ATT&CK" description="attack.mitre.org" />
+
+<Card href="/redteam/weapon/code-and-process-injection/thread-pool-callback-shellcode-execution" title="Thread Pool Callback Shellcode Execution" />
+<Card href="/redteam/weapon/code-and-process-injection/mockingjay" title="MockingJay" />
+<Card href="/redteam/weapon/code-and-process-injection/createremotethread-injection" title="CreateRemoteThread Injection" />
