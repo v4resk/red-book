@@ -1,12 +1,12 @@
 {
  "http://blog.carnal0wnage.com/2012/10/group-policy-preferences-and-getting.html": {
   "domain": "blog.carnal0wnage.com",
-  "icon": "blog.carnal0wnage.com.ico",
+  "icon": "blog.carnal0wnage.com.png",
   "title": "Group Policy Preferences and Getting Your Domain 0wned Carnal0wnage - Blog Carnal0wnage Blog"
  },
  "http://blog.gentilkiwi.com/securite/mimikatz/overpass-the-hash": {
   "domain": "blog.gentilkiwi.com",
-  "icon": "blog.gentilkiwi.com.ico",
+  "icon": "blog.gentilkiwi.com.png",
   "title": null
  },
  "http://davenport.sourceforge.net/ntlm.html": {
@@ -16,7 +16,7 @@
  },
  "http://g-laurent.blogspot.com/2016/10/introducing-responder-multirelay-10.html": {
   "domain": "g-laurent.blogspot.com",
-  "icon": "g-laurent.blogspot.com.png",
+  "icon": "g-laurent.blogspot.com.ico",
   "title": "Laurent Gaffi\u00e9 blog: Introducing Responder MultiRelay 1.0"
  },
  "http://moyix.blogspot.com/2008/02/decrypting-lsa-secrets.html": {
@@ -71,7 +71,7 @@
  },
  "https://access.redhat.com/security/cve/cve-2023-32233": {
   "domain": "access.redhat.com",
-  "icon": "access.redhat.com.ico",
+  "icon": "access.redhat.com.png",
   "title": "CVE-2023-32233 - Red Hat Customer Portal"
  },
  "https://actes.sstic.org/SSTIC06/Dissection_RPC_Windows/SSTIC06-article-Pouvesle-Dissection_RPC_Windows.pdf": {
@@ -376,7 +376,7 @@
  },
  "https://blog.detectify.com/2020/11/10/common-nginx-misconfigurations/": {
   "domain": "blog.detectify.com",
-  "icon": "blog.detectify.com.png",
+  "icon": "blog.detectify.com.ico",
   "title": "Common Nginx misconfigurations that leave your web server open to attack"
  },
  "https://blog.dixitaditya.com/ethernaut-level-19-alien-codex": {
@@ -446,7 +446,7 @@
  },
  "https://blog.ploetzli.ch/2014/understanding-linux-capabilities/": {
   "domain": "blog.ploetzli.ch",
-  "icon": "blog.ploetzli.ch.ico",
+  "icon": "blog.ploetzli.ch.png",
   "title": "Understanding Capabilities in Linux - Tinker, Tamper, Alter, Fry"
  },
  "https://blog.qualys.com/vulnerabilities-threat-research/2022/01/25/pwnkit-local-privilege-escalation-vulnerability-discovered-in-polkits-pkexec-cve-2021-4034": {
@@ -481,7 +481,7 @@
  },
  "https://blog.thc.org/infecting-ssh-public-keys-with-backdoors": {
   "domain": "blog.thc.org",
-  "icon": "blog.thc.org.ico",
+  "icon": "blog.thc.org.png",
   "title": "Infecting SSH Public Keys with backdoors"
  },
  "https://blog.xpnsec.com/kerberos-attacks-part-2/": {
@@ -496,7 +496,7 @@
  },
  "https://bloodhound.readthedocs.io/en/latest/": {
   "domain": "bloodhound.readthedocs.io",
-  "icon": "bloodhound.readthedocs.io.ico",
+  "icon": "bloodhound.readthedocs.io.png",
   "title": "BloodHound: Six Degrees of Domain Admin  BloodHound 4.3.1 documentation"
  },
  "https://book.getfoundry.sh/reference/cast/cast-logs": {
@@ -756,7 +756,7 @@
  },
  "https://cloudbrothers.info/en/exploit-kerberos-samaccountname-spoofing": {
   "domain": "cloudbrothers.info",
-  "icon": "cloudbrothers.info.png",
+  "icon": "cloudbrothers.info.ico",
   "title": "Exploit samAccountName spoofing with Kerberos"
  },
  "https://cloudsplaining.readthedocs.io": {
@@ -811,7 +811,7 @@
  },
  "https://davidhamann.de/2020/04/05/exploiting-python-pickle/": {
   "domain": "davidhamann.de",
-  "icon": "davidhamann.de.ico",
+  "icon": "davidhamann.de.png",
   "title": "Exploiting Python pickles"
  },
  "https://defendtheweb.net/article/blind-sql-injection": {
@@ -821,7 +821,7 @@
  },
  "https://developer.mozilla.org/en-US/docs/Web/Security/Subdomain_takeovers": {
   "domain": "developer.mozilla.org",
-  "icon": "developer.mozilla.org.ico",
+  "icon": "developer.mozilla.org.png",
   "title": "Subdomain takeover - Security | MDN"
  },
  "https://dirkjanm.io/abusing-exchange-one-api-call-away-from-domain-admin/": {
@@ -851,62 +851,62 @@
  },
  "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html": {
   "domain": "docs.aws.amazon.com",
-  "icon": "docs.aws.amazon.com.png",
+  "icon": "docs.aws.amazon.com.ico",
   "title": "Use the Instance Metadata Service to access instance metadata - Amazon Elastic Compute Cloud"
  },
  "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-metadata.html": {
   "domain": "docs.aws.amazon.com",
-  "icon": "docs.aws.amazon.com.png",
+  "icon": "docs.aws.amazon.com.ico",
   "title": "Use instance metadata to manage your EC2 instance - Amazon Elastic Compute Cloud"
  },
  "https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html": {
   "domain": "docs.aws.amazon.com",
-  "icon": "docs.aws.amazon.com.png",
+  "icon": "docs.aws.amazon.com.ico",
   "title": "The confused deputy problem - AWS Identity and Access Management"
  },
  "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html": {
   "domain": "docs.aws.amazon.com",
-  "icon": "docs.aws.amazon.com.png",
+  "icon": "docs.aws.amazon.com.ico",
   "title": "Manage access keys for IAM users - AWS Identity and Access Management"
  },
  "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html#Using_CreateAccessKey": {
   "domain": "docs.aws.amazon.com",
-  "icon": "docs.aws.amazon.com.png",
+  "icon": "docs.aws.amazon.com.ico",
   "title": "Manage access keys for IAM users - AWS Identity and Access Management"
  },
  "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_terms-and-concepts.html": {
   "domain": "docs.aws.amazon.com",
-  "icon": "docs.aws.amazon.com.png",
+  "icon": "docs.aws.amazon.com.ico",
   "title": "IAM roles - AWS Identity and Access Management"
  },
  "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_users.html": {
   "domain": "docs.aws.amazon.com",
-  "icon": "docs.aws.amazon.com.png",
+  "icon": "docs.aws.amazon.com.ico",
   "title": "IAM users - AWS Identity and Access Management"
  },
  "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies.html": {
   "domain": "docs.aws.amazon.com",
-  "icon": "docs.aws.amazon.com.png",
+  "icon": "docs.aws.amazon.com.ico",
   "title": "IAM JSON policy reference - AWS Identity and Access Management"
  },
  "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html": {
   "domain": "docs.aws.amazon.com",
-  "icon": "docs.aws.amazon.com.png",
+  "icon": "docs.aws.amazon.com.ico",
   "title": "Policy evaluation logic - AWS Identity and Access Management"
  },
  "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html": {
   "domain": "docs.aws.amazon.com",
-  "icon": "docs.aws.amazon.com.png",
+  "icon": "docs.aws.amazon.com.ico",
   "title": "AssumeRole - AWS Security Token Service"
  },
  "https://docs.docker.com/registry/spec/api/": {
   "domain": "docs.docker.com",
-  "icon": "docs.docker.com.ico",
+  "icon": "docs.docker.com.png",
   "title": "Deprecated and retired Docker products and features"
  },
  "https://docs.google.com/presentation/d/1rAl-XKrkuFjCpExHBGrp5L8ZwtuFFrOygZMapxMp28I/edit?usp=sharing": {
   "domain": "docs.google.com",
-  "icon": "docs.google.com.ico",
+  "icon": "docs.google.com.png",
   "title": "Insomnihack 2022 - Delegating Kerberos To Bypass Kerberos Delegation Limitations"
  },
  "https://docs.kernel.org/filesystems/overlayfs.html": {
@@ -921,52 +921,52 @@
  },
  "https://docs.microsoft.com/en-us/archive/blogs/askds/five-common-questions-about-adminsdholder-and-sdprop": {
   "domain": "docs.microsoft.com",
-  "icon": "docs.microsoft.com.ico",
+  "icon": "docs.microsoft.com.png",
   "title": "Five common questions about AdminSdHolder and SDProp"
  },
  "https://docs.microsoft.com/en-us/archive/blogs/josebda/the-basics-of-smb-signing-covering-both-smb1-and-smb2": {
   "domain": "docs.microsoft.com",
-  "icon": "docs.microsoft.com.ico",
+  "icon": "docs.microsoft.com.png",
   "title": "The Basics of SMB Signing (covering both SMB1 and SMB2)"
  },
  "https://docs.microsoft.com/en-us/dotnet/api/system.directoryservices.activedirectoryrights": {
   "domain": "docs.microsoft.com",
-  "icon": "docs.microsoft.com.ico",
+  "icon": "docs.microsoft.com.png",
   "title": "ActiveDirectoryRights Enum (System.DirectoryServices)"
  },
  "https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/990fb975-ab31-4bc1-8b75-5da132cd4584": {
   "domain": "docs.microsoft.com",
-  "icon": "docs.microsoft.com.ico",
+  "icon": "docs.microsoft.com.png",
   "title": "[MS-ADTS]: Access Rights"
  },
  "https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-dfsnm/95a506a8-cae6-4c42-b19d-9c1ed1223979": {
   "domain": "docs.microsoft.com",
-  "icon": "docs.microsoft.com.ico",
+  "icon": "docs.microsoft.com.png",
   "title": "[MS-DFSNM]: Distributed File System (DFS): Namespace Management Protocol"
  },
  "https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-fsrvp/dae107ec-8198-4778-a950-faa7edad125b": {
   "domain": "docs.microsoft.com",
-  "icon": "docs.microsoft.com.ico",
+  "icon": "docs.microsoft.com.png",
   "title": "[MS-FSRVP]: File Server Remote VSS Protocol"
  },
  "https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-gppref/2c15cbf0-f086-4c74-8b70-1f2fa45dd4be": {
   "domain": "docs.microsoft.com",
-  "icon": "docs.microsoft.com.ico",
+  "icon": "docs.microsoft.com.png",
   "title": "[MS-GPPREF]: Password Encryption"
  },
  "https://docs.microsoft.com/en-us/powershell/module/configurationmanager/?view=sccm-ps": {
   "domain": "docs.microsoft.com",
-  "icon": "docs.microsoft.com.ico",
+  "icon": "docs.microsoft.com.png",
   "title": "ConfigurationManager Module - Configuration Manager"
  },
  "https://docs.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2003/cc759554(v=ws.10)?redirectedfrom=MSDN": {
   "domain": "docs.microsoft.com",
-  "icon": "docs.microsoft.com.ico",
+  "icon": "docs.microsoft.com.png",
   "title": "Trust Technologies: Domain and Forest Trusts"
  },
  "https://docs.microsoft.com/en-us/troubleshoot/windows-server/identity/security-identifiers-in-windows": {
   "domain": "docs.microsoft.com",
-  "icon": "docs.microsoft.com.ico",
+  "icon": "docs.microsoft.com.png",
   "title": "Security Identifiers"
  },
  "https://docs.soliditylang.org/en/latest/contracts.html#events": {
@@ -1036,7 +1036,7 @@
  },
  "https://enigma0x3.net/2016/02/": {
   "domain": "enigma0x3.net",
-  "icon": "enigma0x3.net.ico",
+  "icon": "enigma0x3.net.png",
   "title": "February 2016 \u2013 enigma0x3"
  },
  "https://exploit-notes.hdks.org/exploit/cryptography/algorithm/ansible-vault-secret/": {
@@ -1186,27 +1186,27 @@
  },
  "https://exploit.ph/cve-2021-42287-cve-2021-42278-weaponisation.html": {
   "domain": "exploit.ph",
-  "icon": "exploit.ph.png",
+  "icon": "exploit.ph.ico",
   "title": "eXploit - CVE-2021-42287/CVE-2021-42278 Weaponisation"
  },
  "https://exploit.ph/delegate-2-thyself.html": {
   "domain": "exploit.ph",
-  "icon": "exploit.ph.png",
+  "icon": "exploit.ph.ico",
   "title": "eXploit - Delegate 2 Thyself"
  },
  "https://exploit.ph/more-samaccountname-impersonation.html": {
   "domain": "exploit.ph",
-  "icon": "exploit.ph.png",
+  "icon": "exploit.ph.ico",
   "title": "eXploit - More sAMAccountName Impersonation"
  },
  "https://exploit.ph/revisiting-delegate-2-thyself.html": {
   "domain": "exploit.ph",
-  "icon": "exploit.ph.png",
+  "icon": "exploit.ph.ico",
   "title": "eXploit - Revisiting 'Delegate 2 Thyself'"
  },
  "https://exploit.ph/user-constrained-delegation.html": {
   "domain": "exploit.ph",
-  "icon": "exploit.ph.png",
+  "icon": "exploit.ph.ico",
   "title": "eXploit - Abusing Users Configured with Unconstrained Delegation"
  },
  "https://filesec.io/library-ms": {
@@ -1216,7 +1216,7 @@
  },
  "https://forum.winbatch.com/index.php?topic=1545.0": {
   "domain": "forum.winbatch.com",
-  "icon": "forum.winbatch.com.ico",
+  "icon": "forum.winbatch.com.png",
   "title": "Modify the sidHistory attribute"
  },
  "https://forums.veeam.com/veeam-backup-replication-f2/recover-esxi-password-in-veeam-t34630.htm": {
@@ -1226,12 +1226,12 @@
  },
  "https://g-laurent.blogspot.com/2021/08/responders-dhcp-poisoner.html": {
   "domain": "g-laurent.blogspot.com",
-  "icon": "g-laurent.blogspot.com.png",
+  "icon": "g-laurent.blogspot.com.ico",
   "title": "Laurent Gaffi\u00e9 blog: Responder's DHCP Poisoner"
  },
  "https://github.blog/2021-06-10-privilege-escalation-polkit-root-on-linux-with-bug/": {
   "domain": "github.blog",
-  "icon": "github.blog.ico",
+  "icon": "github.blog.png",
   "title": "Privilege escalation with polkit: How to get root on Linux with a seven-year-old bug"
  },
  "https://github.com/0xJs/CARTP-cheatsheet/blob/main/recon.md": {
@@ -1516,7 +1516,7 @@
  },
  "https://hashcat.net/wiki/doku.php?id=example_hashes": {
   "domain": "hashcat.net",
-  "icon": "hashcat.net.ico",
+  "icon": "hashcat.net.png",
   "title": "example_hashes [hashcat wiki]"
  },
  "https://hatching.io/blog/lnk-hta-polyglot/": {
@@ -1526,12 +1526,12 @@
  },
  "https://http418infosec.com/ad-cs-the-certified-pre-owned-attacks": {
   "domain": "http418infosec.com",
-  "icon": "http418infosec.com.ico",
+  "icon": "http418infosec.com.png",
   "title": "AD CS - The 'Certified Pre-Owned' Attacks - HTTP418InfoSec"
  },
  "https://http418infosec.com/ad-cs-what-can-be-misconfigured": {
   "domain": "http418infosec.com",
-  "icon": "http418infosec.com.ico",
+  "icon": "http418infosec.com.png",
   "title": "AD CS - What Can Be Misconfigured? - HTTP418InfoSec"
  },
  "https://hunter2.gitbook.io/darthsidious/execution/responder-with-ntlm-relay-and-empire": {
@@ -1541,7 +1541,7 @@
  },
  "https://ine.com/blog/exploiting-pwnkit-cve-20214034": {
   "domain": "ine.com",
-  "icon": "ine.com.ico",
+  "icon": "ine.com.png",
   "title": "Pwnkit Exploitation Guide: Unveiling CVE-20\u2026"
  },
  "https://infosecwriteups.com/exposed-git-directory-exploitation-3e30481e8d75": {
@@ -1611,72 +1611,72 @@
  },
  "https://learn.microsoft.com/en-us/mem/configmgr/core/clients/deploy/assign-clients-to-a-site#automatic-site-assignment": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "Assign clients to a site - Configuration Manager"
  },
  "https://learn.microsoft.com/en-us/mem/configmgr/core/plan-design/hierarchy/design-a-hierarchy-of-sites": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "Design a site hierarchy - Configuration Manager"
  },
  "https://learn.microsoft.com/en-us/mem/configmgr/core/servers/deploy/configure/boundary-groups": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "About boundary groups - Configuration Manager"
  },
  "https://learn.microsoft.com/en-us/mem/configmgr/core/servers/deploy/install/prerequisites-for-installing-sites": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "Prerequisites for sites - Configuration Manager"
  },
  "https://learn.microsoft.com/en-us/mem/configmgr/core/understand/fundamentals-of-sites-and-hierarchies": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "Fundamentals of sites and hierarchies - Configuration Manager"
  },
  "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-even/55b13664-f739-4e4e-bd8d-04eeda59d09f": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "[MS-EVEN]: EventLog Remoting Protocol"
  },
  "https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-R2-and-2008/cc753459(v=ws.10)#credential-caching": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "RODC Filtered Attribute Set, Credential Caching, and the Authentication Process with an RODC"
  },
  "https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-R2-and-2008/cc754218(v=ws.10)?redirectedfrom=MSDN#how-the-authentication-process-works-on-an-rodc": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "Appendix A: Read-Only Domain Controller (RODC) Technical Reference Topics"
  },
  "https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-vbs": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "Virtualization-based Security (VBS)"
  },
  "https://learn.microsoft.com/en-us/windows/win32/ad/using-dsaddsidhistory#operational-constraints": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "Using DsAddSidHistory - Win32 apps"
  },
  "https://learn.microsoft.com/en-us/windows/win32/adschema/a-sidhistory": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "SID-History attribute - Win32 apps"
  },
  "https://learn.microsoft.com/en-us/windows/win32/api/ntdsapi/nf-ntdsapi-dsaddsidhistorya": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "DsAddSidHistoryA function (ntdsapi.h) - Win32 apps"
  },
  "https://learn.microsoft.com/en-us/windows/win32/procthread/fibers": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "Fibers - Win32 apps"
  },
  "https://learn.microsoft.com/en-us/windows/win32/secauthz/access-control-lists": {
   "domain": "learn.microsoft.com",
-  "icon": "learn.microsoft.com.ico",
+  "icon": "learn.microsoft.com.png",
   "title": "Access Control Lists - Win32 apps"
  },
  "https://logrhythm.com/blog/what-are-living-off-the-land-attacks/": {
@@ -1801,7 +1801,7 @@
  },
  "https://osandamalith.com/2017/03/24/places-of-interest-in-stealing-netntlm-hashes/": {
   "domain": "osandamalith.com",
-  "icon": "osandamalith.com.ico",
+  "icon": "osandamalith.com.png",
   "title": "Places of Interest in Stealing NetNTLM Hashes | \ud83d\udd10Blog of Osanda"
  },
  "https://owasp.org/www-community/attacks/Brute_force_attack": {
@@ -1906,37 +1906,37 @@
  },
  "https://portswigger.net/web-security/cross-site-scripting": {
   "domain": "portswigger.net",
-  "icon": "portswigger.net.png",
+  "icon": "portswigger.net.ico",
   "title": "What is cross-site scripting (XSS) and how to prevent it? | Web Security Academy"
  },
  "https://portswigger.net/web-security/deserialization/exploiting": {
   "domain": "portswigger.net",
-  "icon": "portswigger.net.png",
+  "icon": "portswigger.net.ico",
   "title": "Exploiting insecure deserialization vulnerabilities | Web Security Academy"
  },
  "https://portswigger.net/web-security/file-upload": {
   "domain": "portswigger.net",
-  "icon": "portswigger.net.png",
+  "icon": "portswigger.net.ico",
   "title": "File uploads | Web Security Academy"
  },
  "https://portswigger.net/web-security/learning-paths/cors": {
   "domain": "portswigger.net",
-  "icon": "portswigger.net.png",
+  "icon": "portswigger.net.ico",
   "title": "Cross-origin resource sharing (CORS) - PortSwigger"
  },
  "https://portswigger.net/web-security/os-command-injection": {
   "domain": "portswigger.net",
-  "icon": "portswigger.net.png",
+  "icon": "portswigger.net.ico",
   "title": "What is OS command injection, and how to prevent it? | Web Security Academy"
  },
  "https://portswigger.net/web-security/server-side-template-injection": {
   "domain": "portswigger.net",
-  "icon": "portswigger.net.png",
+  "icon": "portswigger.net.ico",
   "title": "Server-side template injection | Web Security Academy"
  },
  "https://portswigger.net/web-security/sql-injection": {
   "domain": "portswigger.net",
-  "icon": "portswigger.net.png",
+  "icon": "portswigger.net.ico",
   "title": "What is SQL Injection? Tutorial & Examples | Web Security Academy"
  },
  "https://posts.specterops.io/at-the-edge-of-tier-zero-the-curious-case-of-the-rodc-ef5f1799ca06": {
@@ -2046,7 +2046,7 @@
  },
  "https://redcanary.com/threat-detection-report/techniques/mark-of-the-web-bypass/": {
   "domain": "redcanary.com",
-  "icon": "redcanary.com.png",
+  "icon": "redcanary.com.ico",
   "title": "Mark of the Web Bypass - Red Canary Threat Detection Report"
  },
  "https://redfoxsec.com/blog/exploiting-excessive-container-capabilities/": {
@@ -2131,12 +2131,12 @@
  },
  "https://scsfg.io/hackers/abi-hash-collisions/": {
   "domain": "scsfg.io",
-  "icon": "scsfg.io.png",
+  "icon": "scsfg.io.ico",
   "title": "ABI Hash Collisions - Smart Contract Security Field Guide"
  },
  "https://secframe.com/blog/a-sidhistory-attack-marching-onto-a-dc/": {
   "domain": "secframe.com",
-  "icon": "secframe.com.ico",
+  "icon": "secframe.com.png",
   "title": null
  },
  "https://securitylabs.datadoghq.com/articles/overlayfs-cve-2023-0386/": {
@@ -2236,7 +2236,7 @@
  },
  "https://swisskyrepo.github.io/PayloadsAllTheThingsWeb/Insecure%20Deserialization/Python/": {
   "domain": "swisskyrepo.github.io",
-  "icon": "swisskyrepo.github.io.png",
+  "icon": "swisskyrepo.github.io.ico",
   "title": null
  },
  "https://trustedsec.com/blog/kubernetes-for-pentesters-part-1": {
@@ -2381,7 +2381,7 @@
  },
  "https://v3ded.github.io/redteam/utilizing-programmatic-identifiers-progids-for-uac-bypasses": {
   "domain": "v3ded.github.io",
-  "icon": "v3ded.github.io.ico",
+  "icon": "v3ded.github.io.png",
   "title": "Utilizing Programmatic Identifiers (ProgIDs) for UAC Bypasses"
  },
  "https://viperone.gitbook.io/pentest-everything/everything/everything-active-directory/laps": {
@@ -2441,12 +2441,12 @@
  },
  "https://www.beyondtrust.com/blog/entry/a-quick-look-at-ms14-068": {
   "domain": "www.beyondtrust.com",
-  "icon": "www.beyondtrust.com.ico",
+  "icon": "www.beyondtrust.com.png",
   "title": null
  },
  "https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/nx-os-software/213841-understanding-icmp-redirect-messages.html": {
   "domain": "www.cisco.com",
-  "icon": "www.cisco.com.png",
+  "icon": "www.cisco.com.ico",
   "title": "Understand ICMP Redirect Messages"
  },
  "https://www.cybereason.com/blog/leveraging-excel-dde-for-lateral-movement-via-dcom": {
@@ -2476,22 +2476,22 @@
  },
  "https://www.exploit-db.com/exploits/47115": {
   "domain": "www.exploit-db.com",
-  "icon": "www.exploit-db.com.png",
+  "icon": "www.exploit-db.com.ico",
   "title": "Microsoft Windows 10.0.17134.648 - HTTP - SMB NTLM Reflection Leads to Privilege Elevation"
  },
  "https://www.exploit-db.com/exploits/48767": {
   "domain": "www.exploit-db.com",
-  "icon": "www.exploit-db.com.png",
+  "icon": "www.exploit-db.com.ico",
   "title": "Abusing COM & DCOM objects - Paper"
  },
  "https://www.exploit-db.com/google-hacking-database": {
   "domain": "www.exploit-db.com",
-  "icon": "www.exploit-db.com.png",
+  "icon": "www.exploit-db.com.ico",
   "title": "OffSec\u2019s Exploit Database Archive"
  },
  "https://www.fox-it.com/en/news/blog/mitm6-compromising-ipv4-networks-via-ipv6/": {
   "domain": "www.fox-it.com",
-  "icon": "www.fox-it.com.ico",
+  "icon": "www.fox-it.com.png",
   "title": null
  },
  "https://www.geeksforgeeks.org/vulnerability-in-str-format-in-python/": {
@@ -2561,7 +2561,7 @@
  },
  "https://www.hub.trimarcsecurity.com/post/push-comes-to-shove-exploring-the-attack-surface-of-sccm-client-push-accounts": {
   "domain": "www.hub.trimarcsecurity.com",
-  "icon": "www.hub.trimarcsecurity.com.ico",
+  "icon": "www.hub.trimarcsecurity.com.png",
   "title": "Push Comes To Shove: exploring the attack surface of SCCM Client Push Accounts"
  },
  "https://www.ibm.com/think/news/fileless-lateral-movement-trapped-com-objects": {
@@ -2716,7 +2716,7 @@
  },
  "https://www.lockheedmartin.com/en-us/capabilities/cyber/cyber-kill-chain.html": {
   "domain": "www.lockheedmartin.com",
-  "icon": "www.lockheedmartin.com.png",
+  "icon": "www.lockheedmartin.com.ico",
   "title": "Cyber Kill Chain\u00ae"
  },
  "https://www.logpoint.com/en/blog/text4shell-detecting-exploitation-of-cve-2022-42889/": {
@@ -2796,12 +2796,12 @@
  },
  "https://www.qualys.com/2023/10/03/cve-2023-4911/looney-tunables-local-privilege-escalation-glibc-ld-so.txt": {
   "domain": "www.qualys.com",
-  "icon": "www.qualys.com.png",
+  "icon": "www.qualys.com.ico",
   "title": null
  },
  "https://www.rezilion.com/blog/proxyshell-or-proxynotshell-lets-set-the-record-straight/": {
   "domain": "www.rezilion.com",
-  "icon": "www.rezilion.com.ico",
+  "icon": "www.rezilion.com.png",
   "title": null
  },
  "https://www.riskinsight-wavestone.com/en/2021/06/microsoft-adcs-abusing-pki-in-active-directory-environment": {
@@ -2821,12 +2821,12 @@
  },
  "https://www.secureauth.com/blog/kerberos-delegation-spns-and-more": {
   "domain": "www.secureauth.com",
-  "icon": "www.secureauth.com.png",
+  "icon": "www.secureauth.com.ico",
   "title": null
  },
  "https://www.secureauth.com/blog/the-kerberos-key-list-attack-the-return-of-the-read-only-domain-controllers/": {
   "domain": "www.secureauth.com",
-  "icon": "www.secureauth.com.png",
+  "icon": "www.secureauth.com.ico",
   "title": null
  },
  "https://www.securesystems.de/blog/active-directory-spotlight-attacking-the-microsoft-configuration-manager/": {
@@ -2886,17 +2886,17 @@
  },
  "https://www.synacktiv.com/en/publications/azure-ad-introduction-for-red-teamers.html#azure-ad-overview": {
   "domain": "www.synacktiv.com",
-  "icon": "www.synacktiv.com.ico",
+  "icon": "www.synacktiv.com.png",
   "title": "Azure AD introduction for red teamers"
  },
  "https://www.synacktiv.com/publications/azure-ad-introduction-for-red-teamers#attacking-azure-ad": {
   "domain": "www.synacktiv.com",
-  "icon": "www.synacktiv.com.ico",
+  "icon": "www.synacktiv.com.png",
   "title": "Azure AD introduction for red teamers"
  },
  "https://www.synacktiv.com/sites/default/files/2023-01/sudo-CVE-2023-22809.pdf": {
   "domain": "www.synacktiv.com",
-  "icon": "www.synacktiv.com.ico",
+  "icon": "www.synacktiv.com.png",
   "title": null
  },
  "https://www.thehacker.recipes/ad/movement/adcs/certificate-templates": {
@@ -2971,7 +2971,7 @@
  },
  "https://www.tiraniddo.dev/2019/11/the-internals-of-applocker-part-1.html": {
   "domain": "www.tiraniddo.dev",
-  "icon": "www.tiraniddo.dev.png",
+  "icon": "www.tiraniddo.dev.ico",
   "title": "Tyranid's Lair: The Internals of AppLocker - Part 1 - Overview and Setup"
  },
  "https://www.tkng.io/": {
@@ -2981,7 +2981,7 @@
  },
  "https://www.trendmicro.com/en_us/research/24/a/kasseika-ransomware-deploys-byovd-attacks-abuses-psexec-and-expl.html": {
   "domain": "www.trendmicro.com",
-  "icon": "www.trendmicro.com.png",
+  "icon": "www.trendmicro.com.ico",
   "title": "Kasseika Ransomware Deploys BYOVD Attacks Abuses PsExec and Exploits Martini Driver"
  },
  "https://www.trustedsec.com/blog/a-comprehensive-guide-on-relaying-anno-2022": {
@@ -3021,7 +3021,7 @@
  },
  "https://www.virusbulletin.com/uploads/pdf/magazine/2016/vb201601-skeleton-key.pdf": {
   "domain": "www.virusbulletin.com",
-  "icon": "www.virusbulletin.com.ico",
+  "icon": "www.virusbulletin.com.png",
   "title": null
  },
  "https://www.webdavsystem.com/server/access/windows": {
@@ -3041,7 +3041,7 @@
  },
  "https://x.com/0x64616e/status/1822041831573479479": {
   "domain": "x.com",
-  "icon": "x.com.ico",
+  "icon": "x.com.png",
   "title": "Daniel (@0x64616e) on X"
  },
  "https://yandex.com/": {
@@ -3051,12 +3051,12 @@
  },
  "https://youtu.be/_nGpZ1ydzS8": {
   "domain": "youtu.be",
-  "icon": "youtu.be.png",
+  "icon": "youtu.be.ico",
   "title": null
  },
  "https://youtu.be/byykEId3FUs": {
   "domain": "youtu.be",
-  "icon": "youtu.be.png",
+  "icon": "youtu.be.ico",
   "title": null
  }
 }
