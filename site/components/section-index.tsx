@@ -17,7 +17,10 @@ export interface SectionChild {
 export function SectionIndex({ items }: { items: SectionChild[] }) {
   if (!items.length) return null;
   return (
-    <div className="not-prose mt-6 grid gap-2 sm:grid-cols-2">
+    // grid-cols-1 is not redundant: without an explicit track the single
+    // column is `auto`, which the nowrap (truncate) titles stretch past the
+    // screen on phones instead of being ellipsised
+    <div className="not-prose mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
       {items.map((it) => (
         <Link
           key={it.url}
@@ -28,7 +31,7 @@ export function SectionIndex({ items }: { items: SectionChild[] }) {
             <span className="truncate text-sm font-medium text-fd-foreground">
               {it.title}
               {it.wip ? (
-                <span className="ms-2 rounded bg-fd-muted px-1.5 py-0.5 align-middle text-[10px] font-normal text-fd-muted-foreground">
+                <span className="ms-2 rounded bg-fd-muted px-1.5 py-0.5 align-middle text-[0.625rem] font-normal text-fd-muted-foreground">
                   WIP
                 </span>
               ) : null}

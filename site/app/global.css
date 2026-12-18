@@ -31,6 +31,91 @@ html > body[data-scroll-locked] {
 }
 
 /* ---------------------------------------------------------------------------
+   Wide viewports: let the layout grow instead of centring a fixed-size one.
+
+   Fumadocs caps the docs grid at --fd-layout-width (97rem = 1552px), centres
+   it, and pins its columns in px (sidebar 268, TOC 268, article 900). Past
+   1552px the surplus all goes to the two outer margins. That is pleasant while
+   they are small, but they keep growing (270px each at 2100, 500px at 2560)
+   while the type and columns stay laptop-sized, so the sidebar's links end up
+   well in from the left edge with dead bands either side.
+
+   So: let the margins grow the way the theme grows them until they reach
+   4rem, then hold them there and give the rest of the width to the content.
+
+   Below 105rem (1680px, where the margins reach 4rem) nothing in this section
+   applies: every viewport up to there renders exactly as the stock theme does,
+   margins included. Above it:
+     - the outer margins stay at 4rem (--fd-layout-width tracks the container)
+       until the layout is 128rem wide; past that the surplus goes back to the
+       margins, as it should on an ultrawide;
+     - the root font-size ramps from 16px at 1680px to 20px at 2704px, and
+       everything the theme sizes in rem (type, spacing, icons) follows;
+     - the px-pinned sizes are restated in rem so they follow too, and the
+       side columns and the article take a little of the extra room.
+
+   Every value is a clamp() on the viewport width, so sizing is continuous:
+   there are no further breakpoints, and at 1680px each formula evaluates to
+   the theme's own number, so nothing jumps when the section switches on.
+
+   These rules are unlayered, so they win over the theme's utilities (which
+   live in @layer utilities) whatever the specificity.
+--------------------------------------------------------------------------- */
+:root {
+  /* 100% is the reader's own browser font size. +1px per 256px of viewport
+     past 1680px, capped at 125%; the clamp floor makes it inert below that.
+     Deliberately a gentle slope: browser zoom works by changing the viewport
+     width, so a font that tracked the viewport 1:1 would cancel zoom out. */
+  font-size: clamp(100%, calc(100% + (100vw - 1680px) / 256), 125%);
+}
+
+@media (min-width: 105rem) {
+  :root {
+    /* sidebar and TOC: the theme's 268px, growing to 20rem */
+    --rb-side-width: clamp(16.75rem, calc(16.75rem + (100vw - 1680px) * 0.06), 20rem);
+  }
+
+  /* 100% here is the layout's own width (the value is only read inside its
+     grid-template), so this leaves 8rem over: a 4rem margin on each side.
+     The floor is the theme's default, the ceiling 2560px at a 20px font. */
+  #nd-docs-layout {
+    --fd-layout-width: clamp(97rem, calc(100% - 8rem), 128rem);
+  }
+
+  /* The theme sets these two on the layout root through its `layout:` variant
+     (#nd-docs-layout:has(...)) only while the column exists; same condition
+     here, so a page without a TOC still gets no TOC column. */
+  #nd-docs-layout:has([data-sidebar-placeholder]) {
+    --fd-sidebar-width: var(--rb-side-width);
+  }
+  #nd-docs-layout:has(#nd-toc, #nd-toc-placeholder) {
+    --fd-toc-width: var(--rb-side-width);
+  }
+
+  /* article: the theme's 900px, easing up to 60rem. Kept to ~115 characters
+     per line; wider than that and prose gets hard to track. */
+  #nd-page {
+    max-width: clamp(56.25rem, calc(56.25rem + (100vw - 1680px) * 0.25), 60rem);
+  }
+  #nd-page[data-full="true"] {
+    max-width: 73rem;   /* the theme's 1168px */
+  }
+
+  /* inline code is pinned at 13px (3px padding) by the typography plugin, so
+     it would shrink against the body text as the page scales. `pre *` is
+     excluded: code blocks are already sized in rem. */
+  .prose :where(code):not(:where(pre *, [class~="not-prose"], [class~="not-prose"] *)) {
+    font-size: calc(0.8125rem * var(--tw-prose-size));
+    padding: calc(0.1875rem * var(--tw-prose-size));
+  }
+
+  /* code blocks scroll past 600px; keep that at the same ~30 lines */
+  figure.shiki .fd-scroll-container {
+    max-height: 37.5rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
    Sidebar: top-level categories read as categories via weight + brightness +
    whitespace (GitBook-style), with no rules or separators.
 
@@ -80,6 +165,15 @@ html > body[data-scroll-locked] {
 #nd-page img[data-nimg] {
   display: block;
   margin-inline: auto;
+}
+
+/* Long unbreakable tokens (flag names in inline code, bare URLs as link text)
+   are wider than a phone screen. The layout clips horizontal overflow, so the
+   tail was cut off with no way to scroll to it. break-word only breaks a word
+   that cannot fit on a line by itself, and unlike `anywhere` it leaves
+   min-content sizes alone, so tables still scroll instead of squeezing. */
+#nd-page .prose {
+  overflow-wrap: break-word;
 }
 
 /* -------- Sidebar: nested tree rails (guide lines at every depth) --------
