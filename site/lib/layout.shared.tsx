@@ -1,5 +1,6 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import { Rss } from 'lucide-react';
+import { LinkedInIcon, XIcon } from '@/components/social-icons';
 import { gitConfig } from './shared';
 import { withBase } from './seo';
 
@@ -28,6 +29,22 @@ export function baseOptions(): BaseLayoutProps {
         text: 'RSS',
         icon: <Rss className="size-4" />,
         url: withBase('/rss.xml'),
+        external: true,
+      },
+      {
+        type: 'icon',
+        label: 'X (Twitter)',
+        text: 'X',
+        icon: <XIcon />,
+        url: 'https://x.com/infiltr8_io',
+        external: true,
+      },
+      {
+        type: 'icon',
+        label: 'LinkedIn',
+        text: 'LinkedIn',
+        icon: <LinkedInIcon />,
+        url: 'https://www.linkedin.com/company/infiltr8',
         external: true,
       },
     ],
