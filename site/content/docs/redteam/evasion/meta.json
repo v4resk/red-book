@@ -5,6 +5,7 @@
     "uac",
     "amsi",
     "etw-evasion",
+    "scriptblock-smuggling",
     "living-off-the-land",
     "signature-evasion",
     "obf",
